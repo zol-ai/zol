@@ -381,3 +381,129 @@ export async function changePassword(
 
   redirect("/app/settings?saved=password");
 }
+
+// -----------------------------------------------------------------------------
+// Password reset — the way back in for somebody who is locked out
+// -----------------------------------------------------------------------------
+
+/*
+  changePassword above needs the current password, which is exactly what the
+  person who needs this does not have. So: an owner issues a link, the same
+  hand-over as an invite, because there is still no outbound email to send one
+  in. Nothing here assumes that stays true — when email exists it delivers the
+  same link and the rest of this is unchanged.
+
+  Two hours, not the invite's two weeks. An invite waits for a new hire to
+  start; a reset is for somebody standing at the counter unable to get in, and
+  the link tends to sit in a text thread afterwards.
+*/
+const RESET_HOURS = 2;
+
+export async function issuePasswordReset(form: FormData): Promise<void> {
+  const user = await requireRole("owner");
+  const staffId = text(form, "staff_id");
+
+  // Scoped to the owner's own shop. The id comes from the client, so being an
+  // owner somewhere is not permission to mint a key to somebody else's shop.
+  const rows = await query<{ id: string }>(
+    `SELECT id FROM staff
+      WHERE id = $1 AND shop_id = $2 AND disabled_at IS NULL`,
+    [staffId, user.shopId],
+  );
+  if (rows.length === 0) redirect("/app/team");
+
+  const { token, hash } = newToken();
+
+  await tx(async (client) => {
+    // At most one live link per person: the one handed over last is the one
+    // that works, and an older link still sitting in a text thread is dead.
+    await client.query(
+      `UPDATE password_resets SET revoked_at = now()
+        WHERE staff_id = $1 AND used_at IS NULL AND revoked_at IS NULL`,
+      [staffId],
+    );
+    await client.query(
+      `INSERT INTO password_resets
+         (staff_id, token_hash, issued_by, expires_at)
+       VALUES ($1, $2, $3, now() + interval '1 hour' * $4)`,
+      [staffId, hash, user.staffId, RESET_HOURS],
+    );
+  });
+
+  // Shown once on the next page load, like an invite. The table has only the
+  // hash, so reloading cannot bring it back.
+  redirect(`/app/team?reset=${encodeURIComponent(token)}`);
+}
+
+export async function resetPassword(
+  _state: FormState | undefined,
+  form: FormData,
+): Promise<FormState> {
+  const token = text(form, "token");
+  const password = String(form.get("password") ?? "");
+
+  const bad = passwordProblem(password);
+  if (bad) return { fields: { password: bad } };
+
+  // Hashed before the transaction opens: scrypt is deliberately ~130ms of CPU,
+  // and none of that should be spent holding a row lock.
+  const passwordHash = await hashPassword(password);
+
+  const person = await tx(async (client) => {
+    /*
+      Claiming the link and checking it are the same statement. Two tabs
+      submitting the same token race here and exactly one updates a row, so a
+      link cannot be spent twice. The join is part of the condition rather
+      than a second query for the same reason a disabled account must not
+      burn the link on its way to being refused.
+    */
+    const claimed = await client.query<{
+      id: string;
+      shop_id: string;
+      email: string;
+    }>(
+      `UPDATE password_resets r
+          SET used_at = now()
+         FROM staff s
+        WHERE r.token_hash = $1
+          AND s.id = r.staff_id
+          AND s.disabled_at IS NULL
+          AND r.used_at IS NULL
+          AND r.revoked_at IS NULL
+          AND r.expires_at > now()
+      RETURNING s.id, s.shop_id, s.email`,
+      [hashToken(token)],
+    );
+
+    const staff = claimed.rows[0];
+    if (!staff) return null;
+
+    await client.query("UPDATE staff SET password_hash = $1 WHERE id = $2", [
+      passwordHash,
+      staff.id,
+    ]);
+
+    // Same reasoning as changePassword, and stronger here: a reset is what
+    // happens after an account has gone sideways, so anything still signed in
+    // as them goes.
+    await client.query("DELETE FROM sessions WHERE staff_id = $1", [staff.id]);
+
+    // Otherwise the failed attempts that led them here are still on the clock,
+    // and the new password meets "too many attempts" on its first use.
+    await client.query("DELETE FROM auth_attempts WHERE lower(email) = $1", [
+      staff.email.toLowerCase(),
+    ]);
+
+    return staff;
+  });
+
+  if (!person) {
+    return {
+      error:
+        "That link has expired or has already been used. Ask for a fresh one.",
+    };
+  }
+
+  await startSession(person.id, person.shop_id, await requestMeta());
+  redirect("/app");
+}

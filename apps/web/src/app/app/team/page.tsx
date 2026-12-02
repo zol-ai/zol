@@ -1,14 +1,14 @@
 import { headers } from "next/headers";
 
-import { revokeInvite } from "@/app/actions/auth";
+import { issuePasswordReset, revokeInvite } from "@/app/actions/auth";
 import { PageHead } from "@/components/app/shell";
 import { Notice, Tag } from "@/components/app/ui";
 import { requireRole } from "@/lib/auth";
 import { query } from "@/lib/db";
 import { formatDate } from "@/lib/format";
 import { formatPhone } from "@/lib/phone";
+import { CopyLink } from "./copy-link";
 import { InviteForm } from "./invite-form";
-import { InviteLink } from "./invite-link";
 import { ProfileForm } from "./profile-form";
 
 export const metadata = { title: "Team" };
@@ -21,9 +21,9 @@ const ROLE_LABEL: Record<string, string> = {
 
 export default async function TeamPage(props: PageProps<"/app/team">) {
   const user = await requireRole("owner");
-  const { invited, saved } = await props.searchParams;
+  const { invited, reset, saved } = await props.searchParams;
 
-  const [staff, invites] = await Promise.all([
+  const [staff, invites, liveResets] = await Promise.all([
     query<{
       id: string;
       full_name: string;
@@ -55,7 +55,21 @@ export default async function TeamPage(props: PageProps<"/app/team">) {
         ORDER BY created_at DESC`,
       [user.shopId],
     ),
+    // Who already has a link out. The token itself is unrecoverable, so this
+    // can only say that one exists — which is the question an owner actually
+    // has: did I already send this person one, or did they never get it?
+    query<{ staff_id: string }>(
+      `SELECT r.staff_id
+         FROM password_resets r
+         JOIN staff s ON s.id = r.staff_id
+        WHERE s.shop_id = $1
+          AND r.used_at IS NULL AND r.revoked_at IS NULL
+          AND r.expires_at > now()`,
+      [user.shopId],
+    ),
   ]);
+
+  const awaitingReset = new Set(liveResets.map((row) => row.staff_id));
 
   /*
     The host the owner is actually looking at — not ZOL_PUBLIC_URL, which
@@ -75,7 +89,23 @@ export default async function TeamPage(props: PageProps<"/app/team">) {
 
       {typeof invited === "string" && (
         <div className="mb-6">
-          <InviteLink url={`${origin}/invite/${invited}`} />
+          <CopyLink
+            title="Invite ready — copy it now"
+            note="Send it to them however you normally would. It works once, and expires in two weeks. This is the only time it’s shown."
+            label="Invite link"
+            url={`${origin}/invite/${invited}`}
+          />
+        </div>
+      )}
+
+      {typeof reset === "string" && (
+        <div className="mb-6">
+          <CopyLink
+            title="Reset link ready — copy it now"
+            note="Hand it over now: it works once and expires in two hours. They set a new password and are signed in; everything else signed in as them is signed out. This is the only time it’s shown."
+            label="Password reset link"
+            url={`${origin}/reset/${reset}`}
+          />
         </div>
       )}
 
@@ -134,6 +164,11 @@ export default async function TeamPage(props: PageProps<"/app/team">) {
           Specialties are what ZOL matches a complaint against when it picks a technician for
           a booking. The phone is how the shop reaches them, not something a customer sees.
         </p>
+        <p className="mt-1.5 text-[0.9375rem] text-ink-2">
+          Locked out? <span className="font-semibold text-ink">Reset password</span> makes a
+          link to hand them, the same as an invite. No email is sent, and you never see or
+          set their password.
+        </p>
         <ul className="mt-3 divide-y divide-line border-t border-line">
           {staff.map((person) => (
             <li key={person.id} className="py-3">
@@ -155,13 +190,31 @@ export default async function TeamPage(props: PageProps<"/app/team">) {
                     {person.phone && ` · ${formatPhone(person.phone)}`}
                   </p>
                 </div>
-                <p className="text-[0.8125rem] text-ink-3">
-                  {person.last_login_at
-                    ? `last in ${formatDate(person.last_login_at, user.timezone)}`
-                    : person.password_hash
-                      ? "never signed in"
-                      : "no password set"}
-                </p>
+                <div className="flex flex-none items-center gap-3">
+                  <p className="text-[0.8125rem] text-ink-3">
+                    {person.last_login_at
+                      ? `last in ${formatDate(person.last_login_at, user.timezone)}`
+                      : person.password_hash
+                        ? "never signed in"
+                        : "no password set"}
+                    {awaitingReset.has(person.id) && " · reset link out"}
+                  </p>
+                  {/*
+                    Offered for everybody, yourself included. Settings can
+                    change your password but asks for the current one, which is
+                    precisely what somebody who needs this doesn't have — so an
+                    owner still signed in on the counter tablet, who has
+                    forgotten the password itself, gets out of it here.
+                  */}
+                  <form action={issuePasswordReset}>
+                    <input type="hidden" name="staff_id" value={person.id} />
+                    <button className="btn btn-ghost btn-sm" type="submit">
+                      {awaitingReset.has(person.id)
+                        ? "New reset link"
+                        : "Reset password"}
+                    </button>
+                  </form>
+                </div>
               </div>
 
               <div className="mt-2 flex flex-wrap items-center gap-1.5">

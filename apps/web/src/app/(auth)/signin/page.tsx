@@ -30,6 +30,15 @@ export default async function SignInPage(props: PageProps<"/signin">) {
         <SignInForm next={target} />
       </div>
 
+      <p className="mt-4 text-[0.875rem] text-ink-2">
+        <Link
+          href="/forgot"
+          className="font-semibold text-emerald-deep underline underline-offset-2"
+        >
+          Forgot your password?
+        </Link>
+      </p>
+
       <p className="mt-6 border-t border-line pt-5 text-[0.875rem] text-ink-2">
         New shop?{" "}
         <Link href="/signup" className="font-semibold text-emerald-deep underline underline-offset-2">

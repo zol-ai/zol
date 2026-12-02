@@ -22,6 +22,15 @@ of opening hours and a public handle (`/talk/<slug>`, where its customers can
 reach the receptionist from the web). The owner invites advisors and techs from
 **Team** and hands over the link.
 
+A forgotten password works the same way, because there is still no outbound
+email: the owner hits **Reset password** next to the person on **Team** and
+hands over the link it shows. It works once, lasts two hours, and the person
+picks the password themselves — the owner never sees or sets it. `/forgot`
+tells anyone who lands there to go and ask. The one account that cannot be
+recovered this way is a shop's only owner, who has nobody to ask; that is what
+`node scripts/reset-password.mjs <email>` is for, run from a laptop against the
+database the same way migrations are.
+
 | Section | What it does |
 | --- | --- |
 | Today | The day at a glance: appointments, what's in the shop, what needs a person, revenue, technician load |
