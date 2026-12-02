@@ -1,4 +1,5 @@
 import { getAgentSettings, VOICES } from "@/lib/settings";
+import { ZOL_KNOWLEDGE } from "@/lib/agent/knowledge";
 import { operationalNotes } from "@/lib/agent/prompt";
 import { env } from "@/lib/env";
 import { resetToDefault, saveSettings } from "./actions";
@@ -96,6 +97,17 @@ export default async function SettingsPage({
         </p>
         <pre className="mt-2 whitespace-pre-wrap rounded-md border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
           {notes.trim()}
+        </pre>
+      </section>
+
+      <section className="mt-10">
+        <h2 className="text-sm font-medium">What the agent knows about ZOL (calls and texts)</h2>
+        <p className="text-xs text-neutral-500">
+          Added after the instructions on every call and used to answer every text. Edited in code,{" "}
+          <code>src/lib/agent/knowledge.ts</code>, so the two channels never disagree.
+        </p>
+        <pre className="mt-2 whitespace-pre-wrap rounded-md border border-neutral-200 bg-neutral-50 p-3 text-xs text-neutral-700">
+          {ZOL_KNOWLEDGE}
         </pre>
       </section>
     </main>

@@ -27,7 +27,11 @@ const updated = await client.incomingPhoneNumbers(numbers[0].sid).update({
   statusCallback: `${base}/api/twilio/status`,
   statusCallbackMethod: "POST",
   voiceApplicationSid: "",
+  smsUrl: `${base}/api/twilio/sms`,
+  smsMethod: "POST",
+  smsApplicationSid: "",
 });
 console.log(`configured ${updated.phoneNumber}`);
 console.log(`  voice   : ${updated.voiceUrl}`);
 console.log(`  status  : ${updated.statusCallback}`);
+console.log(`  texts   : ${updated.smsUrl}`);

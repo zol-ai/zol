@@ -21,6 +21,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <Link href="/" className="text-neutral-700 hover:underline">
               Calls
             </Link>
+            <Link href="/texts" className="text-neutral-700 hover:underline">
+              Texts
+            </Link>
             <Link href="/settings" className="text-neutral-700 hover:underline">
               Agent settings
             </Link>

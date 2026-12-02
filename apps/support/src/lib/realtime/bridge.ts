@@ -1,5 +1,6 @@
 import WebSocket from "ws";
 import { env } from "../env";
+import { ZOL_KNOWLEDGE } from "../agent/knowledge";
 import { operationalNotes } from "../agent/prompt";
 import { getAgentSettings } from "../settings";
 import { appendTurn, attachStream, markTransferred, saveRecordingSid } from "../calls";
@@ -98,6 +99,8 @@ export class CallBridge {
     const handoffAvailable = Boolean(env.handoffNumber());
     const instructions =
       settings.instructions +
+      "\n\n" +
+      ZOL_KNOWLEDGE +
       "\n" +
       operationalNotes({ handoffAvailable, recording: env.recordCalls() });
 

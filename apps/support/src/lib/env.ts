@@ -37,6 +37,8 @@ export const env = {
   openaiRealtimeModel: () => optional("OPENAI_REALTIME_MODEL") ?? "gpt-realtime",
   openaiVoice: () => optional("OPENAI_VOICE") ?? "marin",
   openaiSummaryModel: () => optional("OPENAI_SUMMARY_MODEL") ?? "gpt-4o-mini",
+  /** Model that answers texts on the support line. */
+  openaiTextModel: () => optional("OPENAI_TEXT_MODEL") ?? "gpt-4o",
 
   databaseUrl: () => optional("DATABASE_URL"),
 

@@ -27,3 +27,13 @@ export async function readVerifiedTwilioForm(
 export function twimlResponse(xml: string): Response {
   return new Response(xml, { status: 200, headers: { "Content-Type": "text/xml" } });
 }
+
+/** Escape text for use inside a TwiML element. */
+export function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}

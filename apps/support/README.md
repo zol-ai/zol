@@ -65,6 +65,19 @@ apps/support/
 - **Recording.** With `RECORD_CALLS=true` every call is recorded (dual channel)
   and the greeting discloses it. Recordings play inline on the call page via a
   server proxy, so Twilio credentials never reach the browser.
+- **Texts.** The same number answers texts. `POST /api/twilio/sms` replies in
+  the webhook response, from the same facts the phone agent has
+  (`src/lib/agent/knowledge.ts`: the company, the founders, the product, how
+  to get started). Every reply carries the registered program's wording: the
+  `ZOL INC Support:` prefix and `Reply STOP to opt out.` STOP, START and HELP
+  get the fixed texts (`src/lib/agent/text.ts`, the same words as
+  tryzol.com/sms-opt-in) and never reach the model; after STOP nothing is sent
+  until START. A text the agent cannot settle (someone asks for a person, or
+  about their account) is flagged and listed at `/texts` as waiting on a
+  person. Try it without a phone:
+  `node --env-file=.env.local scripts/send-test-text.mjs "who founded zol?"`.
+  On the Twilio number set Messaging → "A message comes in" to
+  `POST https://<service>/api/twilio/sms`; `npm run twilio:configure` does it.
 - **Login.** One shared `DASHBOARD_PASSWORD`; Twilio webhooks are exempt and
   verify their own signatures.
 
