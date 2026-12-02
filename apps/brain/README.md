@@ -1,12 +1,12 @@
 # Company OS
 
-Company OS is a focused internal dashboard for a small startup team. It manages team members, clients, and assigned tasks in Firebase Firestore and includes Company Brain, a read-only OpenAI assistant for questions about live workspace data. The MVP deliberately excludes Gmail, Calendar, Drive API calls, embeddings, and document processing.
+Company OS is a focused internal dashboard for a small startup team. It manages team members, clients, and assigned tasks in Firebase Firestore and includes Company Brain, an OpenAI-powered operating agent for questions and authenticated changes across live workspace data. The MVP deliberately excludes Gmail, Calendar, Drive API calls, embeddings, and document processing.
 
 ## Features
 
 - Google Sign-In through Firebase Authentication with a server-side email allowlist
 - Secure, HTTP-only Firebase Admin session cookies
-- Dashboard metrics and a read-only Company Brain chat grounded in live Firestore data
+- Dashboard metrics and a Company Brain chat grounded in live Firestore data with controlled write tools
 - Task create/edit/delete, complete/reopen, assignment, filtering, sorting, and client association
 - Team add/edit/archive with historical task preservation
 - Lightweight client management with related tasks
@@ -24,7 +24,7 @@ flowchart LR
   Browser -->|Session cookie| ApiRoutes[Protected Next.js API routes]
   ApiRoutes -->|Zod validation| Repositories[Firestore repositories]
   Repositories -->|Admin SDK| Firestore[(Cloud Firestore)]
-  ApiRoutes -->|Read-only tool calls| OpenAI[OpenAI Responses API]
+  ApiRoutes -->|Tool-loop reads and writes| OpenAI[OpenAI Responses API]
   CloudRun[Google Cloud Run] --> ApiRoutes
 ```
 
@@ -96,7 +96,7 @@ If configuration is absent, the sign-in page shows setup guidance and API reques
 
 ### Company Brain
 
-Company Brain sends the current conversation and only the minimum read-only tool results needed for an answer to OpenAI. OpenAI never receives Firebase credentials or generic database access. Numerical answers come from deterministic server-side Firestore tools; the model selects tools and explains their results.
+Company Brain sends the current conversation and only the minimum tool results needed for an answer or requested action to OpenAI. OpenAI never receives Firebase credentials or generic database access. Numerical answers come from deterministic server-side Firestore tools; mutations go through the same authenticated Firestore repository helpers and Zod schemas used by the app APIs. The agent can create, update, complete/reopen, deactivate/archive, and delete tasks, notes, CRM clients, team-member records, and dashboard cards when the latest user request explicitly asks for a change.
 
 For local development, add `OPENAI_API_KEY` to `.env.local`. Never use a `NEXT_PUBLIC_` prefix. In Cloud Run, store the key in Secret Manager:
 
@@ -196,7 +196,7 @@ Accepts a signed-in session or an allowlisted service account, so it can be trig
 - Team-member records are assignment metadata and do not grant application access.
 - This is an MVP allowlist, not an invitation, organization, or role-based access system.
 - Client deletion is blocked while tasks reference the client. Archiving marks the client closed instead.
-- Company Brain is read-only, uses bounded tool calls, omits contact details, and cannot mutate Firestore.
+- Company Brain uses bounded tool calls, authenticated server-side CRUD tools, and Zod validation. It can mutate workspace data only through explicit tools and only when the user asks for a change.
 - Prompts and minimal query results are sent to OpenAI to generate answers; do not enter unrelated secrets in chat.
 
 ## Project structure
@@ -219,6 +219,6 @@ tests/
 - Google Drive documents
 - Google Calendar
 - Gmail
-- Additional Company Brain tools and confirmed write actions
+- Additional Company Brain integrations with Gmail, Calendar, Drive, and other connected systems
 
 See [docs/future-integrations.md](docs/future-integrations.md). Drive, Calendar, and Gmail integrations are documentation-only and are not present in this MVP.
