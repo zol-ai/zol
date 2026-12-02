@@ -31,6 +31,9 @@ jobs:
       - run: npm install -g npm@11
       - run: npm ci
       - run: npm run lint --workspace apps/web
-      - run: npm run typecheck --workspace apps/web
+      # Build before typecheck: Next 16 generates the global PageProps /
+      # LayoutProps route types into .next during the build, and tsc needs
+      # them to exist — typecheck-first fails with TS2304 on a clean runner.
       - run: npm run build --workspace apps/web
+      - run: npm run typecheck --workspace apps/web
       - run: npm run test --workspace apps/web

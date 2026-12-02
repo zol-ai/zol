@@ -31,5 +31,7 @@ jobs:
       - run: npm install -g npm@11
       - run: npm ci
       - run: npm run lint --workspace apps/support
-      - run: npm run typecheck --workspace apps/support
+      # Build before typecheck: Next 16 generates route-type globals during
+      # the build; tsc on a clean runner fails without them.
       - run: npm run build --workspace apps/support
+      - run: npm run typecheck --workspace apps/support
